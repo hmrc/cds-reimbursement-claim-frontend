@@ -22,6 +22,7 @@ import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.*
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.BasisOfOverpaymentClaim.IncorrectEoriAndDan
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.declaration.ImportDeclaration
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.generators.*
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ids.Dan
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ids.Eori
 
@@ -298,8 +299,8 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
         OverpaymentsSingleClaim.Answers(
           nonce = Nonce.random,
           userEoriNumber = userEoriNumber,
-          movementReferenceNumber = Some(mrn),
-          importDeclaration = Some(importDeclaration),
+          movementReferenceNumbers = Some(Seq(mrn)),
+          importDeclarations = Some(Seq(importDeclaration)),
           payeeType = Some(payeeType),
           eoriNumbersVerification = eoriNumbersVerification,
           contactDetails = if submitContactDetails then Some(exampleContactDetails) else None,
@@ -308,7 +309,7 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
           duplicateDeclaration =
             duplicateMrn.map(mrn => DuplicateDeclaration(mrn, importDeclaration.withDeclarationId(mrn.value))),
           additionalDetails = Some("additional details"),
-          correctedAmounts = Some(correctedAmounts),
+          correctedAmounts = Some(OrderedMap(mrn -> OrderedMap.from(correctedAmounts))),
           selectedDocumentType = None,
           supportingEvidences =
             if submitEvidence then supportingEvidencesExpanded
@@ -389,8 +390,8 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
       OverpaymentsSingleClaim.Answers(
         nonce = Nonce.random,
         userEoriNumber = userEoriNumber,
-        movementReferenceNumber = Some(mrn),
-        importDeclaration = Some(importDeclaration),
+        movementReferenceNumbers = Some(Seq(mrn)),
+        importDeclarations = Some(Seq(importDeclaration)),
         eoriNumbersVerification = eoriNumbersVerification,
         contactDetails = if submitContactDetails then Some(exampleContactDetails) else None,
         contactAddress = if submitContactAddress then Some(exampleContactAddress) else None,
@@ -465,8 +466,8 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
         OverpaymentsSingleClaim.Answers(
           nonce = Nonce.random,
           userEoriNumber = userEoriNumber,
-          movementReferenceNumber = Some(mrn),
-          importDeclaration = Some(importDeclaration),
+          movementReferenceNumbers = Some(Seq(mrn)),
+          importDeclarations = Some(Seq(importDeclaration)),
           eoriNumbersVerification = eoriNumbersVerification,
           contactDetails = if submitContactDetails then Some(exampleContactDetails) else None,
           contactAddress = if submitContactAddress then Some(exampleContactAddress) else None,
@@ -474,7 +475,7 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
           duplicateDeclaration =
             duplicateMrn.map(mrn => DuplicateDeclaration(mrn, importDeclaration.withDeclarationId(mrn.value))),
           additionalDetails = Some("additional details"),
-          correctedAmounts = Some(correctedAmounts),
+          correctedAmounts = Some(OrderedMap(mrn -> OrderedMap.from(correctedAmounts))),
           modes = ClaimModes(checkYourAnswersChangeMode = false)
         )
 
@@ -553,8 +554,8 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
         OverpaymentsSingleClaim.Answers(
           nonce = Nonce.random,
           userEoriNumber = userEoriNumber,
-          movementReferenceNumber = Some(mrn),
-          importDeclaration = Some(importDeclaration),
+          movementReferenceNumbers = Some(Seq(mrn)),
+          importDeclarations = Some(Seq(importDeclaration)),
           eoriNumbersVerification = eoriNumbersVerification,
           contactDetails = if submitContactDetails then Some(exampleContactDetails) else None,
           contactAddress = if submitContactAddress then Some(exampleContactAddress) else None,
@@ -562,7 +563,7 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
           duplicateDeclaration =
             duplicateMrn.map(mrn => DuplicateDeclaration(mrn, importDeclaration.withDeclarationId(mrn.value))),
           additionalDetails = Some("additional details"),
-          correctedAmounts = Some(correctedAmounts),
+          correctedAmounts = Some(OrderedMap(mrn -> OrderedMap.from(correctedAmounts))),
           modes = ClaimModes(checkYourAnswersChangeMode = false)
         )
 

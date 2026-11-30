@@ -24,6 +24,7 @@ import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ReimbursementMethod
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.TaxCode
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.TaxCodes
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.UploadDocumentType
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 
 /** Common properties of the single claim variant. */
 trait SingleVariantProperties extends CommonClaimProperties {
@@ -32,15 +33,32 @@ trait SingleVariantProperties extends CommonClaimProperties {
 
   def filterAvailableDuties(duties: Seq[(TaxCode, Boolean)]): Seq[(TaxCode, Boolean)]
 
+  /** Corrected amounts of the lead (and only) MRN of the single claim variant. */
+  def getLeadCorrectedAmounts: Option[OrderedMap[TaxCode, Option[BigDecimal]]] =
+    for
+      mrn     <- getLeadMovementReferenceNumber
+      allAmts <- answers.correctedAmounts
+      perMrn  <- allAmts.get(mrn)
+    yield perMrn
+  
+  def updateLeadCorrectedAmounts(
+    f: OrderedMap[TaxCode, Option[BigDecimal]] => OrderedMap[TaxCode, Option[BigDecimal]]
+  ): Either[String, Option[OrderedMap[MRN, OrderedMap[TaxCode, Option[BigDecimal]]]]] =
+    getLeadMovementReferenceNumber.toRight("missing.leadMovementReferenceNumber").map { mrn =>
+      val all     = answers.correctedAmounts.getOrElse(OrderedMap.empty[MRN, OrderedMap[TaxCode, Option[BigDecimal]]])
+      val current = all.getOrElse(mrn, OrderedMap.empty[TaxCode, Option[BigDecimal]])
+      Some(all.updated(mrn, f(current)))
+    }
+
   /** Check if all the selected duties have correct amounts provided. */
   def hasCompleteReimbursementClaims: Boolean =
-    answers.correctedAmounts.exists(rc => rc.nonEmpty && rc.forall(_._2.isDefined))
+    getLeadCorrectedAmounts.exists(rc => rc.nonEmpty && rc.forall(_._2.isDefined))
 
   def getLeadMovementReferenceNumber: Option[MRN] =
-    answers.movementReferenceNumber
+    answers.movementReferenceNumbers.flatMap(_.headOption)
 
   def getLeadImportDeclaration: Option[ImportDeclaration] =
-    answers.importDeclaration
+    answers.importDeclarations.flatMap(_.headOption)
 
   def getNdrcDetails: Option[List[NdrcDetails]] =
     getLeadImportDeclaration.flatMap(_.getNdrcDetailsList)
@@ -67,13 +85,13 @@ trait SingleVariantProperties extends CommonClaimProperties {
   }
 
   def getSelectedDuties: Option[Seq[TaxCode]] =
-    answers.correctedAmounts.map(_.keys.toSeq)
+    getLeadCorrectedAmounts.map(_.keys.toSeq)
 
   def isTaxCodeSelected(taxCode: TaxCode): Boolean =
-    answers.correctedAmounts.exists(_.contains(taxCode))
+    getLeadCorrectedAmounts.exists(_.contains(taxCode))
 
   def isAllSelectedDutiesAreCMAEligible: Boolean =
-    answers.correctedAmounts.exists(isAllSelectedDutiesAreCMAEligible)
+    getLeadCorrectedAmounts.exists(isAllSelectedDutiesAreCMAEligible)
 
   def isAllSelectedDutiesAreCMAEligible(amounts: Map[TaxCode, Option[BigDecimal]]): Boolean =
     amounts.keySet
@@ -82,7 +100,7 @@ trait SingleVariantProperties extends CommonClaimProperties {
       .forall(_.isCmaEligible)
 
   def getSelectedTaxCodesWithCorrectAmount: Seq[(TaxCode, BigDecimal)] =
-    answers.correctedAmounts
+    getLeadCorrectedAmounts
       .map(
         _.collect { case (taxCode, Some(correctAmount)) => (taxCode, correctAmount) }.toSeq
       )
@@ -97,7 +115,7 @@ trait SingleVariantProperties extends CommonClaimProperties {
     val taxCodesWithPaidAmounts: Map[TaxCode, BigDecimal] =
       getAvailableTaxCodesWithPaidAmounts.toMap
 
-    answers.correctedAmounts
+    getLeadCorrectedAmounts
       .map(
         _.toSeq
           .flatMap {

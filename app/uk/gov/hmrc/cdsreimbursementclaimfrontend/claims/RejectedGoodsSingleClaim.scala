@@ -26,6 +26,7 @@ import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.declaration.NdrcDetails
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ids.Eori
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ids.MRN
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.DirectFluentSyntax
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.Validator
 
 import java.time.Instant
@@ -78,7 +79,7 @@ final class RejectedGoodsSingleClaim private (
     Some(UploadDocumentType.rejectedGoodsSingleDocumentTypes)
 
   def removeUnsupportedTaxCodes(): RejectedGoodsSingleClaim =
-    this.copy(answers.copy(importDeclaration = answers.importDeclaration.map(_.removeUnsupportedTaxCodes())))
+    this.copy(answers.copy(importDeclarations = answers.importDeclarations.map(_.map(_.removeUnsupportedTaxCodes()))))
 
   /** Resets the claim with the new MRN or keep existing claim if submitted the same MRN and declaration as before.
     */
@@ -103,8 +104,8 @@ final class RejectedGoodsSingleClaim private (
                 RejectedGoodsSingleClaim
                   .Answers(
                     userEoriNumber = answers.userEoriNumber,
-                    movementReferenceNumber = Some(mrn),
-                    importDeclaration = Some(importDeclaration),
+                    movementReferenceNumbers = Some(Seq(mrn)),
+                    importDeclarations = Some(Seq(importDeclaration)),
                     eoriNumbersVerification = answers.eoriNumbersVerification.map(_.keepUserXiEoriOnly),
                     nonce = answers.nonce
                   ),
@@ -233,22 +234,22 @@ final class RejectedGoodsSingleClaim private (
           else {
             val allTaxCodesExistInACC14 = taxCodes.forall(getNdrcDetailsFor(_).isDefined)
             if allTaxCodesExistInACC14 then {
-              val newCorrectedAmounts = answers.correctedAmounts match {
+              val newPerMrnAmounts = getLeadCorrectedAmounts match {
                 case None                      =>
-                  Map(taxCodes.map(taxCode => taxCode -> None)*)
+                  OrderedMap[TaxCode, Option[BigDecimal]](taxCodes.map(taxCode => taxCode -> None)*)
                 case Some(reimbursementClaims) =>
-                  Map(taxCodes.map { taxCode =>
+                  OrderedMap(taxCodes.map { taxCode =>
                     taxCode -> reimbursementClaims.get(taxCode).flatten
                   }*)
               }
 
-              Right(
+              updateLeadCorrectedAmounts(_ => newPerMrnAmounts).map { newCorrectedAmounts =>
                 this.copy(
-                  if !isAllSelectedDutiesAreCMAEligible(newCorrectedAmounts) then
-                    answers.copy(correctedAmounts = Some(newCorrectedAmounts), reimbursementMethod = None)
-                  else answers.copy(correctedAmounts = Some(newCorrectedAmounts))
+                  if !isAllSelectedDutiesAreCMAEligible(newPerMrnAmounts) then
+                    answers.copy(correctedAmounts = newCorrectedAmounts, reimbursementMethod = None)
+                  else answers.copy(correctedAmounts = newCorrectedAmounts)
                 )
-              )
+              }
             } else Left("selectTaxCodeSetForReimbursement.someTaxCodesNotInACC14")
           }
       }
@@ -273,8 +274,8 @@ final class RejectedGoodsSingleClaim private (
 
             case Some(ndrcDetails) if isValidCorrectAmount(correctAmount, ndrcDetails) =>
               if getSelectedDuties.exists(_.contains(taxCode)) then {
-                val newCorrectedAmounts = answers.correctedAmounts.get + (taxCode -> Some(correctAmount))
-                Right(this.copy(answers.copy(correctedAmounts = Some(newCorrectedAmounts))))
+                updateLeadCorrectedAmounts(_ + (taxCode -> Some(correctAmount)))
+                  .map(newCorrectedAmounts => this.copy(answers.copy(correctedAmounts = newCorrectedAmounts)))
               } else Left("submitCorrectAmount.taxCodeNotSelectedYet")
 
             case _ =>
@@ -299,9 +300,9 @@ final class RejectedGoodsSingleClaim private (
 
             case Some(ndrcDetails) if isValidCorrectAmount(BigDecimal(ndrcDetails.amount) - claimAmount, ndrcDetails) =>
               if getSelectedDuties.exists(_.contains(taxCode)) then {
-                val correctAmount       = BigDecimal(ndrcDetails.amount) - claimAmount
-                val newCorrectedAmounts = answers.correctedAmounts.get + (taxCode -> Some(correctAmount))
-                Right(this.copy(answers.copy(correctedAmounts = Some(newCorrectedAmounts))))
+                val correctAmount = BigDecimal(ndrcDetails.amount) - claimAmount
+                updateLeadCorrectedAmounts(_ + (taxCode -> Some(correctAmount)))
+                  .map(newCorrectedAmounts => this.copy(answers.copy(correctedAmounts = newCorrectedAmounts)))
               } else Left("submitCorrectAmount.taxCodeNotSelectedYet")
 
             case _ =>
@@ -516,7 +517,7 @@ object RejectedGoodsSingleClaim extends ClaimCompanion[RejectedGoodsSingleClaim]
       features = features
     )
 
-  type CorrectedAmounts = Map[TaxCode, Option[BigDecimal]]
+  type CorrectedAmounts = OrderedMap[TaxCode, Option[BigDecimal]]
 
   final case class Features()
 
@@ -524,8 +525,8 @@ object RejectedGoodsSingleClaim extends ClaimCompanion[RejectedGoodsSingleClaim]
   final case class Answers(
     nonce: Nonce = Nonce.random,
     userEoriNumber: Eori,
-    movementReferenceNumber: Option[MRN] = None,
-    importDeclaration: Option[ImportDeclaration] = None,
+    movementReferenceNumbers: Option[Seq[MRN]] = None,
+    importDeclarations: Option[Seq[ImportDeclaration]] = None,
     payeeType: Option[PayeeType] = None,
     eoriNumbersVerification: Option[EoriNumbersVerification] = None,
     contactDetails: Option[MrnContactDetails] = None,
@@ -534,7 +535,7 @@ object RejectedGoodsSingleClaim extends ClaimCompanion[RejectedGoodsSingleClaim]
     basisOfClaimSpecialCircumstances: Option[String] = None,
     methodOfDisposal: Option[MethodOfDisposal] = None,
     detailsOfRejectedGoods: Option[String] = None,
-    correctedAmounts: Option[CorrectedAmounts] = None,
+    correctedAmounts: Option[OrderedMap[MRN, CorrectedAmounts]] = None,
     inspectionDate: Option[InspectionDate] = None,
     inspectionAddress: Option[InspectionAddress] = None,
     bankAccountDetails: Option[BankAccountDetails] = None,
@@ -624,8 +625,21 @@ object RejectedGoodsSingleClaim extends ClaimCompanion[RejectedGoodsSingleClaim]
   }
 
   object Answers {
-    implicit val format: Format[Answers] =
+
+    private val generatedFormat: Format[Answers] =
       Json.using[Json.WithDefaultValues].format[Answers]
+
+    /** Reads sessions stored before the single and multiple claim models were unified, and always writes the current
+      * shape.
+      */
+    implicit val format: Format[Answers] =
+      Format(
+        Reads {
+          case js: JsObject => generatedFormat.reads(SingleVariantAnswersSupport.migrateLegacyAnswers(js))
+          case other        => generatedFormat.reads(other)
+        },
+        generatedFormat
+      )
   }
 
   object Output {
@@ -654,9 +668,19 @@ object RejectedGoodsSingleClaim extends ClaimCompanion[RejectedGoodsSingleClaim]
     answers: Answers,
     features: Option[Features] = None
   ): Either[String, RejectedGoodsSingleClaim] =
+    SingleVariantAnswersSupport
+      .validateShape(answers)
+      .flatMap(_ => buildFromAnswers(answers, features))
+
+  private def buildFromAnswers(
+    answers: Answers,
+    features: Option[Features]
+  ): Either[String, RejectedGoodsSingleClaim] =
     empty(answers.userEoriNumber, answers.nonce, features)
       .flatMapWhenDefined(
-        answers.movementReferenceNumber.zip(answers.importDeclaration)
+        answers.movementReferenceNumbers
+          .flatMap(_.headOption)
+          .zip(answers.importDeclarations.flatMap(_.headOption))
       )(j => { case (mrn: MRN, decl: ImportDeclaration) =>
         j.submitMovementReferenceNumberAndDeclaration(mrn, decl)
       })
@@ -672,10 +696,12 @@ object RejectedGoodsSingleClaim extends ClaimCompanion[RejectedGoodsSingleClaim]
       )
       .mapWhenDefined(answers.methodOfDisposal)(_.submitMethodOfDisposal)
       .mapWhenDefined(answers.detailsOfRejectedGoods)(_.submitDetailsOfRejectedGoods)
-      .flatMapWhenDefined(answers.correctedAmounts.map(_.keySet.toSeq))(
-        _.selectAndReplaceTaxCodeSetForReimbursement
-      )
-      .flatMapEachWhenDefinedAndMappingDefined(answers.correctedAmounts)(_.submitCorrectAmount)
+      .flatMapEachWhenDefined(answers.correctedAmounts)(j => { case (mrn: MRN, reimbursements: CorrectedAmounts) =>
+        j.selectAndReplaceTaxCodeSetForReimbursement(reimbursements.keySet.toSeq)
+          .flatMapEachWhenMappingDefined(reimbursements)(j =>
+            (taxCode, amount) => j.submitCorrectAmount(taxCode, amount)
+          )
+      })
       .mapWhenDefined(answers.inspectionDate)(_.submitInspectionDate)
       .mapWhenDefined(answers.inspectionAddress)(_.submitInspectionAddress)
       .flatMapWhenDefined(answers.payeeType)(_.submitPayeeType)
