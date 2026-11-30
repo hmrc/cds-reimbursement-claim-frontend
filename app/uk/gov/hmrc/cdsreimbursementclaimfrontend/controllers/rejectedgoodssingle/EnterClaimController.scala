@@ -16,16 +16,16 @@
 
 package uk.gov.hmrc.cdsreimbursementclaimfrontend.controllers.rejectedgoodssingle
 
-import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.Validator.Validate
 import play.api.mvc.Action
 import play.api.mvc.AnyContent
 import play.api.mvc.Call
 import play.api.mvc.Result
-import uk.gov.hmrc.cdsreimbursementclaimfrontend.config.ViewConfig
-import uk.gov.hmrc.cdsreimbursementclaimfrontend.controllers.Forms
-import uk.gov.hmrc.cdsreimbursementclaimfrontend.controllers.ClaimControllerComponents
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.claims.RejectedGoodsSingleClaim.Checks.*
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.config.ViewConfig
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.controllers.ClaimControllerComponents
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.controllers.Forms
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.TaxCode
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.Validator.Validate
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.views.html.common.enter_single_claim
 
 import javax.inject.Inject
@@ -82,7 +82,12 @@ class EnterClaimController @Inject() (
 
             case Some(ndrcDetails) =>
               val actualAmount: Option[BigDecimal] =
-                claim.answers.correctedAmounts.flatMap(_.get(taxCode).flatten)
+                for
+                  mrn              <- claim.answers.movementReferenceNumbers.flatMap(_.headOption)
+                  correctedAmounts <- claim.answers.correctedAmounts
+                  amountsForMrn    <- correctedAmounts.get(mrn)
+                  actualAmount     <- amountsForMrn.get(taxCode).flatten
+                yield actualAmount
               val amountPaid                       =
                 BigDecimal(ndrcDetails.amount)
               val form                             =
@@ -175,20 +180,29 @@ class EnterClaimController @Inject() (
     if claim.hasCompleteReimbursementClaims && !claim.answers.dutiesChangeMode then
       Redirect(routes.CheckClaimDetailsController.show)
     else {
-      val selectedTaxCodes = claim.getSelectedDuties.getOrElse(Seq.empty)
+      val leadMRN          = claim.answers.movementReferenceNumbers.flatMap(_.headOption)
+      val correctedAmounts =
+        for
+          mrn           <- leadMRN
+          allAmounts    <- claim.answers.correctedAmounts
+          amountsForMrn <- allAmounts.get(mrn)
+        yield amountsForMrn
+      val selectedTaxCodes = correctedAmounts.map(_.keys.toSeq).getOrElse(Seq.empty)
       selectedTaxCodes.indexOf(taxCode) match {
-        case -1 => // invalid tax code
+        case -1                                 => // invalid tax code
           Redirect(routes.SelectDutiesController.show)
-
         case n if n < selectedTaxCodes.size - 1 =>
           val nextTaxCode = selectedTaxCodes(n + 1)
-          claim.answers.correctedAmounts.getOrElse(Map.empty).get(nextTaxCode) match
-            case None                                         => Redirect(routes.CheckClaimDetailsController.show)
+          correctedAmounts.flatMap(_.get(nextTaxCode)) match {
+            case None                                         =>
+              Redirect(routes.CheckClaimDetailsController.show)
             case Some(correctAmount) if correctAmount.isEmpty =>
               Redirect(routes.EnterClaimController.show(nextTaxCode))
-            case Some(correctAmount)                          => redirectToNextPage(claim, nextTaxCode)
-
-        case _ => Redirect(routes.CheckClaimDetailsController.show)
+            case Some(_)                                      =>
+              redirectToNextPage(claim, nextTaxCode)
+          }
+        case _                                  =>
+          Redirect(routes.CheckClaimDetailsController.show)
       }
     }
 }

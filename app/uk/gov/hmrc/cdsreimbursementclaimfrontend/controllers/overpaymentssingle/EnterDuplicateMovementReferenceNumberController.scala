@@ -67,7 +67,8 @@ class EnterDuplicateMovementReferenceNumberController @Inject() (
     )
 
   override def form(claim: Claim): Form[MRN] =
-    claim.answers.movementReferenceNumber
+    claim.answers.movementReferenceNumbers
+      .flatMap(_.headOption)
       .fold(Forms.enterDuplicateMrnWithNoCheck)(Forms.enterDuplicateMrnCheckingAgainst)
 
   override def getMovementReferenceNumber(claim: Claim): Option[MRN] =

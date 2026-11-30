@@ -214,7 +214,12 @@ class EnterClaimControllerSpec
             }
 
             val actualAmountOpt: Option[BigDecimal] =
-              claim.answers.correctedAmounts.flatMap(_.get(taxCode).flatten)
+              for
+                mrn <- claim.getLeadMovementReferenceNumber
+                correctedAmounts <- claim.answers.correctedAmounts
+                amountsForMrn <- correctedAmounts.get(mrn)
+                actualAmount <- amountsForMrn.get(taxCode).flatten
+              yield actualAmount
 
             checkPageIsDisplayed(
               performAction(taxCode),
@@ -294,9 +299,9 @@ class EnterClaimControllerSpec
         val claim = claimGen.sample.getOrElse(fail("Failed to create claim"))
 
         val displayResponseDetail: DisplayResponseDetail =
-          claim.answers.importDeclaration.get.displayResponseDetail.copy(ndrcDetails = Some(ndrcDetails))
+          claim.answers.importDeclarations.get.displayResponseDetail.copy(ndrcDetails = Some(ndrcDetails))
         val importDeclaration                            =
-          claim.answers.importDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
+          claim.answers.importDeclarations.get.copy(displayResponseDetail = displayResponseDetail)
 
         val updatedClaim = OverpaymentsSingleClaim
           .unsafeModifyAnswers(

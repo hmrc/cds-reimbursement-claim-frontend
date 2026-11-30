@@ -24,6 +24,7 @@ import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.declaration.ImportDeclar
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.generators.*
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ids.Dan
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ids.Eori
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 
 /** A collection of generators supporting the tests of OverpaymentsSingleClaim. */
 object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestData {
@@ -261,14 +262,15 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
       val paidDuties: Seq[(TaxCode, BigDecimal, Boolean)] =
         taxCodes.zip(paidAmounts).map { case (t, a) => (t, a, allDutiesCmaEligible) }.toSeq
 
-      val correctedAmounts: Map[TaxCode, Option[BigDecimal]] =
-        taxCodes
-          .take(numberOfSelectedTaxCodes)
-          .zip(correctAmount)
-          .map { case (t, a) =>
-            (t, Some(a))
-          }
-          .toMap
+      val correctedAmounts: OrderedMap[TaxCode, Option[BigDecimal]] =
+        OrderedMap(
+            taxCodes
+              .take(numberOfSelectedTaxCodes)
+              .zip(correctAmount)
+              .map { case (taxCode, amount) =>
+                taxCode -> Some(amount)
+              }.toList*
+        )
 
       val importDeclaration: ImportDeclaration =
         buildImportDeclaration(
@@ -298,8 +300,8 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
         OverpaymentsSingleClaim.Answers(
           nonce = Nonce.random,
           userEoriNumber = userEoriNumber,
-          movementReferenceNumber = Some(mrn),
-          importDeclaration = Some(importDeclaration),
+          movementReferenceNumbers = Some(Seq(mrn)),
+          importDeclarations = Some(Seq(importDeclaration)),
           payeeType = Some(payeeType),
           eoriNumbersVerification = eoriNumbersVerification,
           contactDetails = if submitContactDetails then Some(exampleContactDetails) else None,
@@ -308,7 +310,7 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
           duplicateDeclaration =
             duplicateMrn.map(mrn => DuplicateDeclaration(mrn, importDeclaration.withDeclarationId(mrn.value))),
           additionalDetails = Some("additional details"),
-          correctedAmounts = Some(correctedAmounts),
+          correctedAmounts = Some(OrderedMap(mrn -> correctedAmounts)),
           selectedDocumentType = None,
           supportingEvidences =
             if submitEvidence then supportingEvidencesExpanded
@@ -389,8 +391,8 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
       OverpaymentsSingleClaim.Answers(
         nonce = Nonce.random,
         userEoriNumber = userEoriNumber,
-        movementReferenceNumber = Some(mrn),
-        importDeclaration = Some(importDeclaration),
+        movementReferenceNumbers = Some(Seq(mrn)),
+        importDeclarations = Some(Seq(importDeclaration)),
         eoriNumbersVerification = eoriNumbersVerification,
         contactDetails = if submitContactDetails then Some(exampleContactDetails) else None,
         contactAddress = if submitContactAddress then Some(exampleContactAddress) else None,
@@ -435,13 +437,15 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
       val paidDuties: Seq[(TaxCode, BigDecimal, Boolean)] =
         taxCodes.zip(paidAmounts).map { case (t, a) => (t, a, allDutiesCmaEligible) }.toSeq
 
-      val correctedAmounts: Map[TaxCode, Option[BigDecimal]] =
-        taxCodes
-          .take(numberOfSelectedTaxCodes)
-          .map { t =>
-            (t, None)
-          }
-          .toMap
+      val correctedAmounts: OrderedMap[TaxCode, Option[BigDecimal]] =
+        OrderedMap(
+          taxCodes
+            .take(numberOfSelectedTaxCodes)
+            .map { taxCode =>
+              taxCode -> Option.empty[BigDecimal]
+            }
+            .toList*
+        )
 
       val importDeclaration: ImportDeclaration =
         buildImportDeclaration(
@@ -465,8 +469,8 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
         OverpaymentsSingleClaim.Answers(
           nonce = Nonce.random,
           userEoriNumber = userEoriNumber,
-          movementReferenceNumber = Some(mrn),
-          importDeclaration = Some(importDeclaration),
+          movementReferenceNumbers = Some(Seq(mrn)),
+          importDeclarations = Some(Seq(importDeclaration)),
           eoriNumbersVerification = eoriNumbersVerification,
           contactDetails = if submitContactDetails then Some(exampleContactDetails) else None,
           contactAddress = if submitContactAddress then Some(exampleContactAddress) else None,
@@ -474,7 +478,7 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
           duplicateDeclaration =
             duplicateMrn.map(mrn => DuplicateDeclaration(mrn, importDeclaration.withDeclarationId(mrn.value))),
           additionalDetails = Some("additional details"),
-          correctedAmounts = Some(correctedAmounts),
+          correctedAmounts = Some(OrderedMap(mrn -> correctedAmounts)),
           modes = ClaimModes(checkYourAnswersChangeMode = false)
         )
 
@@ -521,15 +525,17 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
 
       val paidDuties: Seq[(TaxCode, BigDecimal, Boolean)] =
         taxCodes.zip(paidAmounts).map { case (t, a) => (t, a, allDutiesCmaEligible) }.toSeq
-
-      val correctedAmounts: Map[TaxCode, Option[BigDecimal]] =
-        taxCodes
-          .take(numberOfSelectedTaxCodes)
-          .zip(correctAmount)
-          .map { case (t, a) =>
-            (t, Some(a))
-          }
-          .toMap
+        
+      val correctedAmounts: OrderedMap[TaxCode, Option[BigDecimal]] =
+        OrderedMap(
+          taxCodes
+            .take(numberOfSelectedTaxCodes)
+            .zip(correctAmount)
+            .map { case (taxCode, amount) =>
+              taxCode -> Some(amount)
+            }
+            .toList *
+        )
 
       val importDeclaration: ImportDeclaration =
         buildImportDeclaration(
@@ -553,16 +559,15 @@ object OverpaymentsSingleClaimGenerators extends ClaimGenerators with ClaimTestD
         OverpaymentsSingleClaim.Answers(
           nonce = Nonce.random,
           userEoriNumber = userEoriNumber,
-          movementReferenceNumber = Some(mrn),
-          importDeclaration = Some(importDeclaration),
-          eoriNumbersVerification = eoriNumbersVerification,
+          movementReferenceNumbers = Some(Seq(mrn)),
+          importDeclarations = Some(Seq(importDeclaration)),          eoriNumbersVerification = eoriNumbersVerification,
           contactDetails = if submitContactDetails then Some(exampleContactDetails) else None,
           contactAddress = if submitContactAddress then Some(exampleContactAddress) else None,
           basisOfClaim = Some(basisOfClaim),
           duplicateDeclaration =
             duplicateMrn.map(mrn => DuplicateDeclaration(mrn, importDeclaration.withDeclarationId(mrn.value))),
           additionalDetails = Some("additional details"),
-          correctedAmounts = Some(correctedAmounts),
+          correctedAmounts = Some(OrderedMap(mrn -> correctedAmounts)),
           modes = ClaimModes(checkYourAnswersChangeMode = false)
         )
 

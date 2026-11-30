@@ -55,7 +55,7 @@ class OverpaymentsSingleClaimSpec
       emptyClaim.answers.eoriNumbersVerification                                shouldBe None
       emptyClaim.answers.eoriNumbersVerification.flatMap(_.declarantEoriNumber) shouldBe None
       emptyClaim.answers.additionalDetails                                      shouldBe None
-      emptyClaim.answers.importDeclaration                                      shouldBe None
+      emptyClaim.answers.importDeclarations                                     shouldBe None
       emptyClaim.answers.eoriNumbersVerification.flatMap(_.consigneeEoriNumber) shouldBe None
       emptyClaim.answers.correctedAmounts                                       shouldBe None
       emptyClaim.answers.reimbursementMethod                                    shouldBe None
@@ -92,7 +92,7 @@ class OverpaymentsSingleClaimSpec
 
         val output = claim.toOutput.getOrElse(fail("Claim output not defined."))
 
-        output.movementReferenceNumber  shouldBe claim.answers.movementReferenceNumber.get
+        output.movementReferenceNumbers shouldBe claim.answers.movementReferenceNumbers.get
         output.claimantType             shouldBe claim.getClaimantType
         output.basisOfClaim             shouldBe claim.answers.basisOfClaim.get
         output.additionalDetails        shouldBe claim.answers.additionalDetails.get
@@ -141,7 +141,7 @@ class OverpaymentsSingleClaimSpec
         val claim = emptyClaim
           .submitMovementReferenceNumberAndDeclaration(mrn, decl)
           .getOrFail
-        claim.answers.movementReferenceNumber.contains(mrn) shouldBe true
+        claim.answers.movementReferenceNumbers.contains(mrn) shouldBe true
         claim.hasCompleteAnswers                            shouldBe false
         claim.hasCompleteReimbursementClaims                shouldBe false
         claim.hasCompleteSupportingEvidences                shouldBe false
@@ -164,7 +164,7 @@ class OverpaymentsSingleClaimSpec
         val modifiedClaim = claim
           .submitMovementReferenceNumberAndDeclaration(exampleMrn, decl2)
           .getOrFail
-        modifiedClaim.answers.importDeclaration      shouldBe Some(decl2)
+        modifiedClaim.answers.importDeclarations      shouldBe Some(decl2)
         modifiedClaim.hasCompleteAnswers             shouldBe false
         modifiedClaim.hasCompleteReimbursementClaims shouldBe false
         modifiedClaim.hasCompleteSupportingEvidences shouldBe false
@@ -180,7 +180,7 @@ class OverpaymentsSingleClaimSpec
         val modifiedClaim = claim
           .submitMovementReferenceNumberAndDeclaration(exampleMrn, decl2)
           .getOrFail
-        modifiedClaim.answers.importDeclaration       shouldBe Some(decl2)
+        modifiedClaim.answers.importDeclarations       shouldBe Some(decl2)
         modifiedClaim.hasCompleteAnswers              shouldBe false
         modifiedClaim.hasCompleteReimbursementClaims  shouldBe false
         modifiedClaim.hasCompleteSupportingEvidences  shouldBe false
@@ -194,8 +194,8 @@ class OverpaymentsSingleClaimSpec
       forAll(completeClaimGen) { claim =>
         val modifiedClaim = claim
           .submitMovementReferenceNumberAndDeclaration(
-            claim.answers.movementReferenceNumber.get,
-            claim.answers.importDeclaration.get
+            claim.answers.movementReferenceNumbers.get.head,
+            claim.answers.importDeclarations.get.head
           )
           .getOrFail
         modifiedClaim                                shouldBe claim
@@ -214,8 +214,8 @@ class OverpaymentsSingleClaimSpec
           )
           .getOrFail
 
-        claim.answers.movementReferenceNumber.contains(exampleMrn)                            shouldBe true
-        claim.answers.importDeclaration.contains(acc14.withDeclarationId(exampleMrnAsString)) shouldBe true
+        claim.answers.movementReferenceNumbers.contains(exampleMrn)                            shouldBe true
+        claim.answers.importDeclarations.contains(acc14.withDeclarationId(exampleMrnAsString)) shouldBe true
         claim.hasCompleteAnswers                                                              shouldBe false
         claim.hasCompleteReimbursementClaims                                                  shouldBe false
         claim.hasCompleteSupportingEvidences                                                  shouldBe false

@@ -34,7 +34,7 @@
     cyaCommon: check_your_answers_single_common
 )
 
-@(claim: OverpaymentsSingleClaim.Output, isAllSelectedDutiesAreCMAEligible: Boolean, importDeclarationOpt: Option[ImportDeclaration], postAction: Call)(implicit request: Request[?], messages: Messages,viewConfig: ViewConfig)
+@(claim: OverpaymentsSingleClaim.Output, isAllSelectedDutiesAreCMAEligible: Boolean, importDeclarationOpt: Option[Seq[ImportDeclaration]], postAction: Call)(implicit request: Request[?], messages: Messages,viewConfig: ViewConfig)
 
 @title = @{messages(s"check-your-answers.title")}
 

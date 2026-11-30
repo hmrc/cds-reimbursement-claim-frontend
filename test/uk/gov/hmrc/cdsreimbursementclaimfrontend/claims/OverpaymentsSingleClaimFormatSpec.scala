@@ -25,6 +25,7 @@ import uk.gov.hmrc.cdsreimbursementclaimfrontend.claims.OverpaymentsSingleClaimG
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ids.MRN
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.TaxCode
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.support.JsonFormatTest
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 
 class OverpaymentsSingleClaimFormatSpec
     extends AnyWordSpec
@@ -39,22 +40,30 @@ class OverpaymentsSingleClaimFormatSpec
     "serialize into a JSON format and back" in {
       validateCanReadAndWriteJson(Answers(userEoriNumber = exampleEori))
       validateCanReadAndWriteJson(
-        Answers(userEoriNumber = exampleEori, movementReferenceNumber = Some(MRN("19GB03I52858027001")))
+        Answers(userEoriNumber = exampleEori, movementReferenceNumbers = Some(Seq(MRN("19GB03I52858027001"))))
       )
       validateCanReadAndWriteJson(
         Answers(
           userEoriNumber = exampleEori,
-          correctedAmounts = Some(Map(TaxCode.A00 -> Some(BigDecimal("12.99"))))
+          correctedAmounts = Some(
+            OrderedMap(
+              MRN("19GB03I52858027001") -> OrderedMap(TaxCode.A00 -> Some(BigDecimal("12.99")))
+            )
+          )
         )
       )
       validateCanReadAndWriteJson(
         Answers(
           userEoriNumber = exampleEori,
-          correctedAmounts = Some(Map(TaxCode.A00 -> Some(BigDecimal("12.99")), TaxCode.A40 -> None))
-        )
+          correctedAmounts = Some(
+            OrderedMap(
+              MRN("19GB03I52858027001") -> OrderedMap(TaxCode.A00 -> Some(BigDecimal("12.99")))
+            )
+          )
+        )        
       )
       validateCanReadAndWriteJson(
-        Answers(userEoriNumber = exampleEori, correctedAmounts = Some(Map()))
+        Answers(userEoriNumber = exampleEori, correctedAmounts = Some(OrderedMap()))
       )
 
       validateCanReadAndWriteJson(
