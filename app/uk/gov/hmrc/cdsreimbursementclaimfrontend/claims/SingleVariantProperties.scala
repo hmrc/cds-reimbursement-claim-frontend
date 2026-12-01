@@ -40,7 +40,7 @@ trait SingleVariantProperties extends CommonClaimProperties {
       allAmts <- answers.correctedAmounts
       perMrn  <- allAmts.get(mrn)
     yield perMrn
-  
+
   def updateLeadCorrectedAmounts(
     f: OrderedMap[TaxCode, Option[BigDecimal]] => OrderedMap[TaxCode, Option[BigDecimal]]
   ): Either[String, Option[OrderedMap[MRN, OrderedMap[TaxCode, Option[BigDecimal]]]]] =
