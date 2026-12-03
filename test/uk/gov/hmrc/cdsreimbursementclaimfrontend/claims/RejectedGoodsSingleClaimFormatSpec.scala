@@ -19,6 +19,7 @@ package uk.gov.hmrc.cdsreimbursementclaimfrontend.claims
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
+import play.api.libs.json.JsError
 import play.api.libs.json.JsObject
 import play.api.libs.json.Json
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.claims.RejectedGoodsSingleClaim.*
@@ -46,12 +47,14 @@ class RejectedGoodsSingleClaimFormatSpec
       validateCanReadAndWriteJson(
         Answers(
           userEoriNumber = exampleEori,
+          movementReferenceNumbers = Some(Seq(exampleMrn)),
           correctedAmounts = Some(OrderedMap(exampleMrn -> OrderedMap(TaxCode.A00 -> Some(BigDecimal("12.99")))))
         )
       )
       validateCanReadAndWriteJson(
         Answers(
           userEoriNumber = exampleEori,
+          movementReferenceNumbers = Some(Seq(exampleMrn)),
           correctedAmounts = Some(
             OrderedMap(
               exampleMrn -> OrderedMap[TaxCode, Option[BigDecimal]](
@@ -118,6 +121,31 @@ class RejectedGoodsSingleClaimFormatSpec
       val legacyJson = LegacySingleClaimJson.downgradeAnswers(Json.toJson(answers).as[JsObject])
 
       legacyJson.as[Answers] shouldBe answers
+    }
+
+    "reject JSON holding more than one MRN" in {
+      val json = Json
+        .toJson(Answers(userEoriNumber = exampleEori, movementReferenceNumbers = Some(Seq(exampleMrn))))
+        .as[JsObject] + ("movementReferenceNumbers" -> Json.arr(exampleMrn.value, anotherExampleMrn.value))
+
+      json.validate[Answers] shouldBe JsError("singleClaim.moreThanOneMovementReferenceNumber")
+    }
+
+    "reject JSON holding corrected amounts for an unknown MRN" in {
+      val json = Json
+        .toJson(Answers(userEoriNumber = exampleEori, movementReferenceNumbers = Some(Seq(exampleMrn))))
+        .as[JsObject] + ("correctedAmounts" -> Json.obj(anotherExampleMrn.value -> Json.obj("A00" -> "1.00")))
+
+      json.validate[Answers] shouldBe JsError("singleClaim.correctedAmountsForUnknownMovementReferenceNumber")
+    }
+
+    "reject legacy JSON holding more than one MRN" in {
+      val json = Json.obj(
+        "userEoriNumber"           -> exampleEori.value,
+        "movementReferenceNumbers" -> Json.arr(exampleMrn.value, anotherExampleMrn.value)
+      )
+
+      json.validate[Answers] shouldBe JsError("singleClaim.moreThanOneMovementReferenceNumber")
     }
   }
 

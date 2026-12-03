@@ -828,7 +828,14 @@ object OverpaymentsSingleClaim extends ClaimCompanion[OverpaymentsSingleClaim] {
     implicit val format: Format[Answers] =
       Format(
         Reads {
-          case js: JsObject => generatedFormat.reads(SingleVariantAnswersSupport.migrateLegacyAnswers(js))
+          case js: JsObject =>
+            generatedFormat
+              .reads(SingleVariantAnswersSupport.migrateLegacyAnswers(js))
+              .flatMap(answers =>
+                SingleVariantAnswersSupport
+                  .validateShape(answers)
+                  .fold(error => JsError(error), _ => JsSuccess(answers))
+              )
           case other        => generatedFormat.reads(other)
         },
         generatedFormat
