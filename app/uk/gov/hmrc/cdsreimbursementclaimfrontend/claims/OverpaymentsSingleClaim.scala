@@ -27,6 +27,7 @@ import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ids.Dan
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ids.Eori
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ids.MRN
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.DirectFluentSyntax
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.Validator
 
 import java.time.Instant
@@ -68,7 +69,7 @@ final class OverpaymentsSingleClaim private (
     BasisOfOverpaymentClaim
       .excludeNorthernIrelandClaims(
         true,
-        answers.importDeclaration,
+        getLeadImportDeclaration,
         isOtherEnabled = features.exists(_.shouldAllowOtherBasisOfClaim)
       )
 
@@ -126,7 +127,7 @@ final class OverpaymentsSingleClaim private (
     this.copy(answers.copy(modes = answers.modes.copy(enterContactDetailsMode = enabled)))
 
   def removeUnsupportedTaxCodes(): OverpaymentsSingleClaim =
-    this.copy(answers.copy(importDeclaration = answers.importDeclaration.map(_.removeUnsupportedTaxCodes())))
+    this.copy(answers.copy(importDeclarations = answers.importDeclarations.map(_.map(_.removeUnsupportedTaxCodes()))))
 
   def submitNewEori(eori: Eori): OverpaymentsSingleClaim =
     whileClaimIsAmendable {
@@ -163,8 +164,8 @@ final class OverpaymentsSingleClaim private (
                 OverpaymentsSingleClaim
                   .Answers(
                     userEoriNumber = answers.userEoriNumber,
-                    movementReferenceNumber = Some(mrn),
-                    importDeclaration = Some(importDeclaration),
+                    movementReferenceNumbers = Some(Seq(mrn)),
+                    importDeclarations = Some(Seq(importDeclaration)),
                     eoriNumbersVerification = answers.eoriNumbersVerification.map(_.keepUserXiEoriOnly),
                     nonce = answers.nonce
                   ),
@@ -252,8 +253,10 @@ final class OverpaymentsSingleClaim private (
             answers.copy(
               basisOfClaim = Some(basisOfClaim),
               duplicateDeclaration = None,
-              correctedAmounts = answers.correctedAmounts.map(_.filter { case (taxCode, _) =>
-                TaxCodes.exciseTaxCodeSet.contains(taxCode)
+              correctedAmounts = answers.correctedAmounts.map(_.map { case (mrn, perMrn) =>
+                mrn -> OrderedMap.from(perMrn.filter { case (taxCode, _) =>
+                  TaxCodes.exciseTaxCodeSet.contains(taxCode)
+                })
               }),
               newEori = None,
               newDan = None
@@ -385,22 +388,22 @@ final class OverpaymentsSingleClaim private (
           else {
             val allTaxCodesExistInACC14 = taxCodes.forall(getNdrcDetailsFor(_).isDefined)
             if allTaxCodesExistInACC14 then {
-              val newCorrectedAmounts = answers.correctedAmounts match {
+              val newPerMrnAmounts = getLeadCorrectedAmounts match {
                 case None                      =>
-                  Map(taxCodes.map(taxCode => taxCode -> None)*)
+                  OrderedMap[TaxCode, Option[BigDecimal]](taxCodes.map(taxCode => taxCode -> None)*)
                 case Some(reimbursementClaims) =>
-                  Map(taxCodes.map { taxCode =>
+                  OrderedMap(taxCodes.map { taxCode =>
                     taxCode -> reimbursementClaims.get(taxCode).flatten
                   }*)
               }
 
-              Right(
+              updateLeadCorrectedAmounts(_ => newPerMrnAmounts).map { newCorrectedAmounts =>
                 this.copy(
-                  if !isAllSelectedDutiesAreCMAEligible(newCorrectedAmounts) then
-                    answers.copy(correctedAmounts = Some(newCorrectedAmounts), reimbursementMethod = None)
-                  else answers.copy(correctedAmounts = Some(newCorrectedAmounts))
+                  if !isAllSelectedDutiesAreCMAEligible(newPerMrnAmounts) then
+                    answers.copy(correctedAmounts = newCorrectedAmounts, reimbursementMethod = None)
+                  else answers.copy(correctedAmounts = newCorrectedAmounts)
                 )
-              )
+              }
             } else Left("selectTaxCodeSetForReimbursement.someTaxCodesNotInACC14")
           }
       }
@@ -425,8 +428,8 @@ final class OverpaymentsSingleClaim private (
 
             case Some(ndrcDetails) if isValidCorrectAmount(correctAmount, ndrcDetails) =>
               if getSelectedDuties.exists(_.contains(taxCode)) then {
-                val newCorrectedAmounts = answers.correctedAmounts.get + (taxCode -> Some(correctAmount))
-                Right(this.copy(answers.copy(correctedAmounts = Some(newCorrectedAmounts))))
+                updateLeadCorrectedAmounts(_ + (taxCode -> Some(correctAmount)))
+                  .map(newCorrectedAmounts => this.copy(answers.copy(correctedAmounts = newCorrectedAmounts)))
               } else Left("submitCorrectAmount.taxCodeNotSelectedYet")
 
             case Some(ndrcDetails) =>
@@ -451,9 +454,9 @@ final class OverpaymentsSingleClaim private (
 
             case Some(ndrcDetails) if isValidCorrectAmount(BigDecimal(ndrcDetails.amount) - claimAmount, ndrcDetails) =>
               if getSelectedDuties.exists(_.contains(taxCode)) then {
-                val correctAmount       = BigDecimal(ndrcDetails.amount) - claimAmount
-                val newCorrectedAmounts = answers.correctedAmounts.get + (taxCode -> Some(correctAmount))
-                Right(this.copy(answers.copy(correctedAmounts = Some(newCorrectedAmounts))))
+                val correctAmount = BigDecimal(ndrcDetails.amount) - claimAmount
+                updateLeadCorrectedAmounts(_ + (taxCode -> Some(correctAmount)))
+                  .map(newCorrectedAmounts => this.copy(answers.copy(correctedAmounts = newCorrectedAmounts)))
               } else Left("submitCorrectAmount.taxCodeNotSelectedYet")
 
             case _ =>
@@ -654,7 +657,7 @@ object OverpaymentsSingleClaim extends ClaimCompanion[OverpaymentsSingleClaim] {
       features = features
     )
 
-  type CorrectedAmounts = Map[TaxCode, Option[BigDecimal]]
+  type CorrectedAmounts = OrderedMap[TaxCode, Option[BigDecimal]]
 
   final case class Features(
     shouldAllowOtherBasisOfClaim: Boolean
@@ -664,8 +667,8 @@ object OverpaymentsSingleClaim extends ClaimCompanion[OverpaymentsSingleClaim] {
   final case class Answers(
     nonce: Nonce = Nonce.random,
     userEoriNumber: Eori,
-    movementReferenceNumber: Option[MRN] = None,
-    importDeclaration: Option[ImportDeclaration] = None,
+    movementReferenceNumbers: Option[Seq[MRN]] = None,
+    importDeclarations: Option[Seq[ImportDeclaration]] = None,
     payeeType: Option[PayeeType] = None,
     eoriNumbersVerification: Option[EoriNumbersVerification] = None,
     duplicateDeclaration: Option[DuplicateDeclaration] = None,
@@ -673,7 +676,7 @@ object OverpaymentsSingleClaim extends ClaimCompanion[OverpaymentsSingleClaim] {
     contactAddress: Option[ContactAddress] = None,
     basisOfClaim: Option[BasisOfOverpaymentClaim] = None,
     additionalDetails: Option[String] = None,
-    correctedAmounts: Option[CorrectedAmounts] = None,
+    correctedAmounts: Option[OrderedMap[MRN, CorrectedAmounts]] = None,
     bankAccountDetails: Option[BankAccountDetails] = None,
     bankAccountType: Option[BankAccountType] = None,
     reimbursementMethod: Option[ReimbursementMethod] = None,
@@ -816,8 +819,27 @@ object OverpaymentsSingleClaim extends ClaimCompanion[OverpaymentsSingleClaim] {
 
   object Answers {
 
-    implicit val format: Format[Answers] =
+    private val generatedFormat: Format[Answers] =
       Json.using[Json.WithDefaultValues].format[Answers]
+
+    /** Reads sessions stored before the single and multiple claim models were unified, and always writes the current
+      * shape.
+      */
+    implicit val format: Format[Answers] =
+      Format(
+        Reads {
+          case js: JsObject =>
+            generatedFormat
+              .reads(SingleVariantAnswersSupport.migrateLegacyAnswers(js))
+              .flatMap(answers =>
+                SingleVariantAnswersSupport
+                  .validateShape(answers)
+                  .fold(error => JsError(error), _ => JsSuccess(answers))
+              )
+          case other        => generatedFormat.reads(other)
+        },
+        generatedFormat
+      )
   }
 
   object Output {
@@ -847,9 +869,19 @@ object OverpaymentsSingleClaim extends ClaimCompanion[OverpaymentsSingleClaim] {
     answers: Answers,
     features: Option[Features] = None
   ): Either[String, OverpaymentsSingleClaim] =
+    SingleVariantAnswersSupport
+      .validateShape(answers)
+      .flatMap(_ => buildFromAnswers(answers, features))
+
+  private def buildFromAnswers(
+    answers: Answers,
+    features: Option[Features]
+  ): Either[String, OverpaymentsSingleClaim] =
     empty(answers.userEoriNumber, answers.nonce, features)
       .flatMapWhenDefined(
-        answers.movementReferenceNumber.zip(answers.importDeclaration)
+        answers.movementReferenceNumbers
+          .flatMap(_.headOption)
+          .zip(answers.importDeclarations.flatMap(_.headOption))
       )(j => { case (mrn: MRN, decl: ImportDeclaration) =>
         j.submitMovementReferenceNumberAndDeclaration(mrn, decl)
       })
@@ -874,10 +906,12 @@ object OverpaymentsSingleClaim extends ClaimCompanion[OverpaymentsSingleClaim] {
         d => j.checkDeclarantEoriNumberWithDuplicateDeclaration(d.getDeclarantEori)
       )
       .mapWhenDefined(answers.additionalDetails)(_.submitAdditionalDetails)
-      .flatMapWhenDefined(answers.correctedAmounts.map(_.keySet.toSeq))(
-        _.selectAndReplaceTaxCodeSetForReimbursement
-      )
-      .flatMapEachWhenDefinedAndMappingDefined(answers.correctedAmounts)(_.submitCorrectAmount)
+      .flatMapEachWhenDefined(answers.correctedAmounts)(j => { case (mrn: MRN, reimbursements: CorrectedAmounts) =>
+        j.selectAndReplaceTaxCodeSetForReimbursement(reimbursements.keySet.toSeq)
+          .flatMapEachWhenMappingDefined(reimbursements)(j =>
+            (taxCode, amount) => j.submitCorrectAmount(taxCode, amount)
+          )
+      })
       .map(_.withDutiesChangeMode(answers.modes.dutiesChangeMode))
       .flatMapWhenDefined(answers.reimbursementMethod)(_.submitReimbursementMethod)
       .flatMapWhenDefined(answers.payeeType)(_.submitPayeeType)

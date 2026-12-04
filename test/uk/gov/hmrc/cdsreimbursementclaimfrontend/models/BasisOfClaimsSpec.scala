@@ -34,14 +34,14 @@ class BasisOfClaimsSpec extends AnyWordSpec with Matchers {
           .getOrElse(OverpaymentsSingleClaimGenerators.emptyClaim)
           .answers
           .copy(
-            movementReferenceNumber = Some(sample[MRN]),
-            importDeclaration = None
+            movementReferenceNumbers = Some(Seq(sample[MRN])),
+            importDeclarations = None
           )
 
       val claims: Set[BasisOfOverpaymentClaim] =
         BasisOfOverpaymentClaim.excludeNorthernIrelandClaims(
           true,
-          draftC285Claim.importDeclaration
+          draftC285Claim.importDeclarations.flatMap(_.headOption)
         )
 
       claims should be(

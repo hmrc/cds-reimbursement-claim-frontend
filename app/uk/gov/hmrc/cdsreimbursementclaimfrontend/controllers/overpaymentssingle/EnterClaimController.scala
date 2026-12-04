@@ -27,6 +27,7 @@ import uk.gov.hmrc.cdsreimbursementclaimfrontend.controllers.ClaimControllerComp
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.claims.OverpaymentsSingleClaim.Checks.declarantOrImporterEoriMatchesUserOrHasBeenVerified
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.claims.OverpaymentsSingleClaim.Checks.hasMRNAndImportDeclaration
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.TaxCode
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.views.html.common.enter_single_claim
 
 import javax.inject.Inject
@@ -50,7 +51,7 @@ class EnterClaimController @Inject() (
 
   final val showFirst: Action[AnyContent] =
     simpleActionReadClaim(claim =>
-      claim.answers.correctedAmounts match {
+      claim.getLeadCorrectedAmounts match {
         case None                   => Redirect(routes.SelectDutiesController.show)
         case Some(correctedAmounts) =>
           val taxCodes: Seq[TaxCode] = claim.getSelectedDuties.getOrElse(Seq.empty)
@@ -83,7 +84,7 @@ class EnterClaimController @Inject() (
 
             case Some(ndrcDetails) =>
               val actualAmount: Option[BigDecimal] =
-                claim.answers.correctedAmounts.flatMap(_.get(taxCode).flatten)
+                claim.getLeadCorrectedAmounts.flatMap(_.get(taxCode).flatten)
               val amountPaid                       =
                 BigDecimal(ndrcDetails.amount)
               val form                             =
@@ -181,7 +182,9 @@ class EnterClaimController @Inject() (
           Redirect(routes.SelectDutiesController.show)
         case n if n < selectedTaxCodes.size - 1 =>
           val nextTaxCode = selectedTaxCodes(n + 1)
-          claim.answers.correctedAmounts.getOrElse(Map.empty).get(nextTaxCode) match
+          claim.getLeadCorrectedAmounts
+            .getOrElse(OrderedMap.empty[TaxCode, Option[BigDecimal]])
+            .get(nextTaxCode) match
             case None                                         => Redirect(routes.CheckClaimDetailsController.show)
             case Some(correctAmount) if correctAmount.isEmpty => Redirect(routes.EnterClaimController.show(nextTaxCode))
             case Some(correctAmount)                          => redirectToNextPage(claim, nextTaxCode)
