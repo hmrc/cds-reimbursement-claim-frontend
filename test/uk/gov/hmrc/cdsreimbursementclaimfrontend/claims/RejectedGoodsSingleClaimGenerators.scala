@@ -21,6 +21,7 @@ import org.scalacheck.Gen
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.*
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.declaration.ImportDeclaration
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.generators.*
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 
 /** A collection of generators supporting the tests of RejectedGoodsSingleClaim. */
 object RejectedGoodsSingleClaimGenerators extends ClaimGenerators with ClaimTestData {
@@ -297,8 +298,8 @@ object RejectedGoodsSingleClaimGenerators extends ClaimGenerators with ClaimTest
       RejectedGoodsSingleClaim.Answers(
         nonce = Nonce.random,
         userEoriNumber = userEoriNumber,
-        movementReferenceNumber = Some(mrn),
-        importDeclaration = Some(importDeclaration),
+        movementReferenceNumbers = Some(Seq(mrn)),
+        importDeclarations = Some(Seq(importDeclaration)),
         payeeType = payeeType,
         eoriNumbersVerification = eoriNumbersVerification,
         contactDetails = if submitContactDetails then Some(exampleContactDetails) else None,
@@ -309,7 +310,7 @@ object RejectedGoodsSingleClaimGenerators extends ClaimGenerators with ClaimTest
           else None,
         methodOfDisposal = Some(methodOfDisposal),
         detailsOfRejectedGoods = Some("rejected goods details"),
-        correctedAmounts = Some(correctedAmounts),
+        correctedAmounts = Some(OrderedMap(mrn -> OrderedMap.from(correctedAmounts))),
         inspectionDate = Some(exampleInspectionDate),
         inspectionAddress = Some(exampleInspectionAddress),
         selectedDocumentType = None,
@@ -389,8 +390,8 @@ object RejectedGoodsSingleClaimGenerators extends ClaimGenerators with ClaimTest
         RejectedGoodsSingleClaim.Answers(
           nonce = Nonce.random,
           userEoriNumber = userEoriNumber,
-          movementReferenceNumber = Some(mrn),
-          importDeclaration = Some(importDeclaration),
+          movementReferenceNumbers = Some(Seq(mrn)),
+          importDeclarations = Some(Seq(importDeclaration)),
           eoriNumbersVerification = eoriNumbersVerification,
           contactDetails = if submitContactDetails then Some(exampleContactDetails) else None,
           contactAddress = if submitContactAddress then Some(exampleContactAddress) else None,
@@ -465,14 +466,14 @@ object RejectedGoodsSingleClaimGenerators extends ClaimGenerators with ClaimTest
         RejectedGoodsSingleClaim.Answers(
           nonce = Nonce.random,
           userEoriNumber = userEoriNumber,
-          movementReferenceNumber = Some(mrn),
-          importDeclaration = Some(importDeclaration),
+          movementReferenceNumbers = Some(Seq(mrn)),
+          importDeclarations = Some(Seq(importDeclaration)),
           eoriNumbersVerification = eoriNumbersVerification,
           contactDetails = if submitContactDetails then Some(exampleContactDetails) else None,
           contactAddress = if submitContactAddress then Some(exampleContactAddress) else None,
           basisOfClaim = Some(basisOfClaim),
           methodOfDisposal = Some(methodOfDisposal),
-          correctedAmounts = Some(correctedAmounts),
+          correctedAmounts = Some(OrderedMap(mrn -> OrderedMap.from(correctedAmounts))),
           modes = ClaimModes(checkYourAnswersChangeMode = false)
         )
 
@@ -549,14 +550,14 @@ object RejectedGoodsSingleClaimGenerators extends ClaimGenerators with ClaimTest
         RejectedGoodsSingleClaim.Answers(
           nonce = Nonce.random,
           userEoriNumber = userEoriNumber,
-          movementReferenceNumber = Some(mrn),
-          importDeclaration = Some(importDeclaration),
+          movementReferenceNumbers = Some(Seq(mrn)),
+          importDeclarations = Some(Seq(importDeclaration)),
           eoriNumbersVerification = eoriNumbersVerification,
           contactDetails = if submitContactDetails then Some(exampleContactDetails) else None,
           contactAddress = if submitContactAddress then Some(exampleContactAddress) else None,
           basisOfClaim = Some(basisOfClaim),
           methodOfDisposal = Some(methodOfDisposal),
-          correctedAmounts = Some(correctedAmounts),
+          correctedAmounts = Some(OrderedMap(mrn -> OrderedMap.from(correctedAmounts))),
           modes = ClaimModes(checkYourAnswersChangeMode = false)
         )
 

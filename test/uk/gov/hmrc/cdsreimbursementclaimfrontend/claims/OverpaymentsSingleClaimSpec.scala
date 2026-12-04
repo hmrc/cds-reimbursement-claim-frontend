@@ -30,6 +30,7 @@ import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ClaimantType
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.PayeeType
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.*
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.Validator
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 
 import java.util.Locale
 
@@ -55,7 +56,7 @@ class OverpaymentsSingleClaimSpec
       emptyClaim.answers.eoriNumbersVerification                                shouldBe None
       emptyClaim.answers.eoriNumbersVerification.flatMap(_.declarantEoriNumber) shouldBe None
       emptyClaim.answers.additionalDetails                                      shouldBe None
-      emptyClaim.answers.importDeclaration                                      shouldBe None
+      emptyClaim.getLeadImportDeclaration                                       shouldBe None
       emptyClaim.answers.eoriNumbersVerification.flatMap(_.consigneeEoriNumber) shouldBe None
       emptyClaim.answers.correctedAmounts                                       shouldBe None
       emptyClaim.answers.reimbursementMethod                                    shouldBe None
@@ -92,7 +93,7 @@ class OverpaymentsSingleClaimSpec
 
         val output = claim.toOutput.getOrElse(fail("Claim output not defined."))
 
-        output.movementReferenceNumber  shouldBe claim.answers.movementReferenceNumber.get
+        output.movementReferenceNumber  shouldBe claim.getLeadMovementReferenceNumber.get
         output.claimantType             shouldBe claim.getClaimantType
         output.basisOfClaim             shouldBe claim.answers.basisOfClaim.get
         output.additionalDetails        shouldBe claim.answers.additionalDetails.get
@@ -141,11 +142,11 @@ class OverpaymentsSingleClaimSpec
         val claim = emptyClaim
           .submitMovementReferenceNumberAndDeclaration(mrn, decl)
           .getOrFail
-        claim.answers.movementReferenceNumber.contains(mrn) shouldBe true
-        claim.hasCompleteAnswers                            shouldBe false
-        claim.hasCompleteReimbursementClaims                shouldBe false
-        claim.hasCompleteSupportingEvidences                shouldBe false
-        claim.isFinalized                                   shouldBe false
+        claim.getLeadMovementReferenceNumber.contains(mrn) shouldBe true
+        claim.hasCompleteAnswers                           shouldBe false
+        claim.hasCompleteReimbursementClaims               shouldBe false
+        claim.hasCompleteSupportingEvidences               shouldBe false
+        claim.isFinalized                                  shouldBe false
       }
     }
 
@@ -164,7 +165,7 @@ class OverpaymentsSingleClaimSpec
         val modifiedClaim = claim
           .submitMovementReferenceNumberAndDeclaration(exampleMrn, decl2)
           .getOrFail
-        modifiedClaim.answers.importDeclaration      shouldBe Some(decl2)
+        modifiedClaim.getLeadImportDeclaration       shouldBe Some(decl2)
         modifiedClaim.hasCompleteAnswers             shouldBe false
         modifiedClaim.hasCompleteReimbursementClaims shouldBe false
         modifiedClaim.hasCompleteSupportingEvidences shouldBe false
@@ -180,7 +181,7 @@ class OverpaymentsSingleClaimSpec
         val modifiedClaim = claim
           .submitMovementReferenceNumberAndDeclaration(exampleMrn, decl2)
           .getOrFail
-        modifiedClaim.answers.importDeclaration       shouldBe Some(decl2)
+        modifiedClaim.getLeadImportDeclaration        shouldBe Some(decl2)
         modifiedClaim.hasCompleteAnswers              shouldBe false
         modifiedClaim.hasCompleteReimbursementClaims  shouldBe false
         modifiedClaim.hasCompleteSupportingEvidences  shouldBe false
@@ -194,8 +195,8 @@ class OverpaymentsSingleClaimSpec
       forAll(completeClaimGen) { claim =>
         val modifiedClaim = claim
           .submitMovementReferenceNumberAndDeclaration(
-            claim.answers.movementReferenceNumber.get,
-            claim.answers.importDeclaration.get
+            claim.getLeadMovementReferenceNumber.get,
+            claim.getLeadImportDeclaration.get
           )
           .getOrFail
         modifiedClaim                                shouldBe claim
@@ -214,11 +215,11 @@ class OverpaymentsSingleClaimSpec
           )
           .getOrFail
 
-        claim.answers.movementReferenceNumber.contains(exampleMrn)                            shouldBe true
-        claim.answers.importDeclaration.contains(acc14.withDeclarationId(exampleMrnAsString)) shouldBe true
-        claim.hasCompleteAnswers                                                              shouldBe false
-        claim.hasCompleteReimbursementClaims                                                  shouldBe false
-        claim.hasCompleteSupportingEvidences                                                  shouldBe false
+        claim.getLeadMovementReferenceNumber.contains(exampleMrn)                            shouldBe true
+        claim.getLeadImportDeclaration.contains(acc14.withDeclarationId(exampleMrnAsString)) shouldBe true
+        claim.hasCompleteAnswers                                                             shouldBe false
+        claim.hasCompleteReimbursementClaims                                                 shouldBe false
+        claim.hasCompleteSupportingEvidences                                                 shouldBe false
       }
     }
 
@@ -231,12 +232,12 @@ class OverpaymentsSingleClaimSpec
               exampleImportDeclaration
             )
             .getOrFail
-        modifiedClaim.answers.movementReferenceNumber shouldBe Some(exampleMrn)
-        modifiedClaim.answers.importDeclaration       shouldBe Some(exampleImportDeclaration)
-        modifiedClaim.answers.correctedAmounts        shouldBe None
-        modifiedClaim.hasCompleteAnswers              shouldBe false
-        modifiedClaim.hasCompleteReimbursementClaims  shouldBe false
-        modifiedClaim.hasCompleteSupportingEvidences  shouldBe false
+        modifiedClaim.getLeadMovementReferenceNumber shouldBe Some(exampleMrn)
+        modifiedClaim.getLeadImportDeclaration       shouldBe Some(exampleImportDeclaration)
+        modifiedClaim.answers.correctedAmounts       shouldBe None
+        modifiedClaim.hasCompleteAnswers             shouldBe false
+        modifiedClaim.hasCompleteReimbursementClaims shouldBe false
+        modifiedClaim.hasCompleteSupportingEvidences shouldBe false
       }
     }
 
@@ -1490,5 +1491,56 @@ class OverpaymentsSingleClaimSpec
     claim.receiveUploadedFiles(None, Nonce.random, Seq(uploadedFile)) shouldBe Left(
       "receiveUploadedFiles.invalidNonce"
     )
+  }
+
+  "OverpaymentsSingleClaim.tryBuildFrom" should {
+    "build a claim from answers holding a single MRN and its declaration" in {
+      val answers = OverpaymentsSingleClaim.Answers(
+        userEoriNumber = exampleImportDeclaration.getDeclarantEori,
+        movementReferenceNumbers = Some(Seq(exampleMrn)),
+        importDeclarations = Some(Seq(exampleImportDeclaration.withDeclarationId(exampleMrn.value)))
+      )
+
+      val claim = OverpaymentsSingleClaim.tryBuildFrom(answers).getOrFail
+
+      claim.getLeadMovementReferenceNumber shouldBe Some(exampleMrn)
+      claim.getLeadImportDeclaration       shouldBe Some(exampleImportDeclaration.withDeclarationId(exampleMrn.value))
+    }
+
+    "reject answers holding more than one MRN" in {
+      val answers = OverpaymentsSingleClaim.Answers(
+        userEoriNumber = exampleEori,
+        movementReferenceNumbers = Some(Seq(exampleMrn, anotherExampleMrn))
+      )
+
+      OverpaymentsSingleClaim.tryBuildFrom(answers) shouldBe Left("singleClaim.moreThanOneMovementReferenceNumber")
+    }
+
+    "reject answers holding a declaration without an MRN" in {
+      val answers = OverpaymentsSingleClaim.Answers(
+        userEoriNumber = exampleEori,
+        importDeclarations = Some(Seq(exampleImportDeclaration))
+      )
+
+      OverpaymentsSingleClaim.tryBuildFrom(answers) shouldBe Left(
+        "singleClaim.declarationWithoutMovementReferenceNumber"
+      )
+    }
+
+    "reject answers holding corrected amounts for an unknown MRN" in {
+      val answers = OverpaymentsSingleClaim.Answers(
+        userEoriNumber = exampleEori,
+        movementReferenceNumbers = Some(Seq(exampleMrn)),
+        correctedAmounts = Some(
+          OrderedMap(
+            anotherExampleMrn -> OrderedMap[TaxCode, Option[BigDecimal]](TaxCode.A00 -> Some(BigDecimal("1.00")))
+          )
+        )
+      )
+
+      OverpaymentsSingleClaim.tryBuildFrom(answers) shouldBe Left(
+        "singleClaim.correctedAmountsForUnknownMovementReferenceNumber"
+      )
+    }
   }
 }

@@ -81,7 +81,7 @@ class ProblemWithDeclarationControllerSpec
               .get(0)
               .text() shouldBe Jsoup
               .parse(
-                messageFromMessageKey(s"$messagesKey.paragraph.1", claim.answers.movementReferenceNumber.get.value)
+                messageFromMessageKey(s"$messagesKey.paragraph.1", claim.getLeadMovementReferenceNumber.get.value)
               )
               .text()
         )
@@ -106,7 +106,7 @@ class ProblemWithDeclarationControllerSpec
               .get(0)
               .text() shouldBe Jsoup
               .parse(
-                messageFromMessageKey(s"$messagesKey.paragraph.1", claim.answers.movementReferenceNumber.get.value)
+                messageFromMessageKey(s"$messagesKey.paragraph.1", claim.getLeadMovementReferenceNumber.get.value)
               )
               .text()
             doc
