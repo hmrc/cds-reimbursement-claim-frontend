@@ -54,13 +54,13 @@ class ExciseCodesSpec extends AnyWordSpec with Matchers {
           .getOrElse(OverpaymentsSingleClaimGenerators.emptyClaim)
           .answers
           .copy(
-            movementReferenceNumbers = Some(Seq(sample[MRN])),
-            importDeclarations = Some(Seq(acc14))
+            movementReferenceNumber = Some(sample[MRN]),
+            importDeclaration = Some(acc14)
           )
       val codes: Set[BasisOfOverpaymentClaim] =
         BasisOfOverpaymentClaim.excludeNorthernIrelandClaims(
           true,
-          claimAnswers.importDeclarations.flatMap(_.headOption)
+          claimAnswers.importDeclaration
         )
 
       codes.size shouldBe 17
@@ -79,14 +79,14 @@ class ExciseCodesSpec extends AnyWordSpec with Matchers {
           .getOrElse(OverpaymentsSingleClaimGenerators.emptyClaim)
           .answers
           .copy(
-            movementReferenceNumbers = Some(Seq(sample[MRN])),
-            importDeclarations = Some(Seq(acc14))
+            movementReferenceNumber = Some(sample[MRN]),
+            importDeclaration = Some(acc14)
           )
 
       val codes: Set[BasisOfOverpaymentClaim] =
         BasisOfOverpaymentClaim.excludeNorthernIrelandClaims(
           true,
-          claimAnswers.importDeclarations.flatMap(_.headOption)
+          claimAnswers.importDeclaration
         )
 
       codes.size shouldBe 16

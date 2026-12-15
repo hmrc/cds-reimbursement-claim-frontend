@@ -28,7 +28,6 @@ import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.declaration.ImportDeclar
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.declaration.NdrcDetails
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.generators.*
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.*
-import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 
 class RejectedGoodsSingleClaimSpec
     extends AnyWordSpec
@@ -51,7 +50,7 @@ class RejectedGoodsSingleClaimSpec
       emptyClaim.answers.contactAddress                                         shouldBe None
       emptyClaim.answers.eoriNumbersVerification.flatMap(_.declarantEoriNumber) shouldBe None
       emptyClaim.answers.detailsOfRejectedGoods                                 shouldBe None
-      emptyClaim.getLeadImportDeclaration                                       shouldBe None
+      emptyClaim.answers.importDeclaration                                      shouldBe None
       emptyClaim.answers.eoriNumbersVerification.flatMap(_.consigneeEoriNumber) shouldBe None
       emptyClaim.answers.inspectionAddress                                      shouldBe None
       emptyClaim.answers.inspectionDate                                         shouldBe None
@@ -82,7 +81,7 @@ class RejectedGoodsSingleClaimSpec
 
         val output = claim.toOutput.getOrElse(fail("Claim output not defined."))
 
-        output.movementReferenceNumber  shouldBe claim.getLeadMovementReferenceNumber.get
+        output.movementReferenceNumber  shouldBe claim.answers.movementReferenceNumber.get
         output.claimantType             shouldBe claim.getClaimantType
         output.basisOfClaim             shouldBe claim.answers.basisOfClaim.get
         output.methodOfDisposal         shouldBe claim.answers.methodOfDisposal.get
@@ -134,11 +133,11 @@ class RejectedGoodsSingleClaimSpec
         val claim = emptyClaim
           .submitMovementReferenceNumberAndDeclaration(mrn, decl)
           .getOrFail
-        claim.getLeadMovementReferenceNumber.contains(mrn) shouldBe true
-        claim.hasCompleteAnswers                           shouldBe false
-        claim.hasCompleteReimbursementClaims               shouldBe false
-        claim.hasCompleteSupportingEvidences               shouldBe false
-        claim.isFinalized                                  shouldBe false
+        claim.answers.movementReferenceNumber.contains(mrn) shouldBe true
+        claim.hasCompleteAnswers                            shouldBe false
+        claim.hasCompleteReimbursementClaims                shouldBe false
+        claim.hasCompleteSupportingEvidences                shouldBe false
+        claim.isFinalized                                   shouldBe false
       }
     }
 
@@ -157,7 +156,7 @@ class RejectedGoodsSingleClaimSpec
         val modifiedClaim = claim
           .submitMovementReferenceNumberAndDeclaration(exampleMrn, decl2)
           .getOrFail
-        modifiedClaim.getLeadImportDeclaration       shouldBe Some(decl2)
+        modifiedClaim.answers.importDeclaration      shouldBe Some(decl2)
         modifiedClaim.hasCompleteAnswers             shouldBe false
         modifiedClaim.hasCompleteReimbursementClaims shouldBe false
         modifiedClaim.hasCompleteSupportingEvidences shouldBe false
@@ -173,7 +172,7 @@ class RejectedGoodsSingleClaimSpec
         val modifiedClaim = claim
           .submitMovementReferenceNumberAndDeclaration(exampleMrn, decl2)
           .getOrFail
-        modifiedClaim.getLeadImportDeclaration        shouldBe Some(decl2)
+        modifiedClaim.answers.importDeclaration       shouldBe Some(decl2)
         modifiedClaim.hasCompleteAnswers              shouldBe false
         modifiedClaim.hasCompleteReimbursementClaims  shouldBe false
         modifiedClaim.hasCompleteSupportingEvidences  shouldBe false
@@ -187,8 +186,8 @@ class RejectedGoodsSingleClaimSpec
       forAll(completeClaimGen) { claim =>
         val modifiedClaim = claim
           .submitMovementReferenceNumberAndDeclaration(
-            claim.getLeadMovementReferenceNumber.get,
-            claim.getLeadImportDeclaration.get
+            claim.answers.movementReferenceNumber.get,
+            claim.answers.importDeclaration.get
           )
           .getOrFail
         modifiedClaim                                shouldBe claim
@@ -207,11 +206,11 @@ class RejectedGoodsSingleClaimSpec
           )
           .getOrFail
 
-        claim.getLeadMovementReferenceNumber.contains(exampleMrn)                            shouldBe true
-        claim.getLeadImportDeclaration.contains(acc14.withDeclarationId(exampleMrnAsString)) shouldBe true
-        claim.hasCompleteAnswers                                                             shouldBe false
-        claim.hasCompleteReimbursementClaims                                                 shouldBe false
-        claim.hasCompleteSupportingEvidences                                                 shouldBe false
+        claim.answers.movementReferenceNumber.contains(exampleMrn)                            shouldBe true
+        claim.answers.importDeclaration.contains(acc14.withDeclarationId(exampleMrnAsString)) shouldBe true
+        claim.hasCompleteAnswers                                                              shouldBe false
+        claim.hasCompleteReimbursementClaims                                                  shouldBe false
+        claim.hasCompleteSupportingEvidences                                                  shouldBe false
       }
     }
 
@@ -224,12 +223,12 @@ class RejectedGoodsSingleClaimSpec
               exampleImportDeclaration
             )
             .getOrFail
-        modifiedClaim.getLeadMovementReferenceNumber shouldBe Some(exampleMrn)
-        modifiedClaim.getLeadImportDeclaration       shouldBe Some(exampleImportDeclaration)
-        modifiedClaim.answers.correctedAmounts       shouldBe None
-        modifiedClaim.hasCompleteAnswers             shouldBe false
-        modifiedClaim.hasCompleteReimbursementClaims shouldBe false
-        modifiedClaim.hasCompleteSupportingEvidences shouldBe false
+        modifiedClaim.answers.movementReferenceNumber shouldBe Some(exampleMrn)
+        modifiedClaim.answers.importDeclaration       shouldBe Some(exampleImportDeclaration)
+        modifiedClaim.answers.correctedAmounts        shouldBe None
+        modifiedClaim.hasCompleteAnswers              shouldBe false
+        modifiedClaim.hasCompleteReimbursementClaims  shouldBe false
+        modifiedClaim.hasCompleteSupportingEvidences  shouldBe false
       }
     }
 
@@ -1119,57 +1118,6 @@ class RejectedGoodsSingleClaimSpec
         .submitPayeeType(PayeeType.Consignee)
 
       claim.getOrFail.answers.bankAccountDetails shouldBe Some(exampleBankAccountDetails)
-    }
-  }
-
-  "RejectedGoodsSingleClaim.tryBuildFrom" should {
-    "build a claim from answers holding a single MRN and its declaration" in {
-      val answers = RejectedGoodsSingleClaim.Answers(
-        userEoriNumber = exampleImportDeclaration.getDeclarantEori,
-        movementReferenceNumbers = Some(Seq(exampleMrn)),
-        importDeclarations = Some(Seq(exampleImportDeclaration.withDeclarationId(exampleMrn.value)))
-      )
-
-      val claim = RejectedGoodsSingleClaim.tryBuildFrom(answers).getOrFail
-
-      claim.getLeadMovementReferenceNumber shouldBe Some(exampleMrn)
-      claim.getLeadImportDeclaration       shouldBe Some(exampleImportDeclaration.withDeclarationId(exampleMrn.value))
-    }
-
-    "reject answers holding more than one MRN" in {
-      val answers = RejectedGoodsSingleClaim.Answers(
-        userEoriNumber = exampleEori,
-        movementReferenceNumbers = Some(Seq(exampleMrn, anotherExampleMrn))
-      )
-
-      RejectedGoodsSingleClaim.tryBuildFrom(answers) shouldBe Left("singleClaim.moreThanOneMovementReferenceNumber")
-    }
-
-    "reject answers holding a declaration without an MRN" in {
-      val answers = RejectedGoodsSingleClaim.Answers(
-        userEoriNumber = exampleEori,
-        importDeclarations = Some(Seq(exampleImportDeclaration))
-      )
-
-      RejectedGoodsSingleClaim.tryBuildFrom(answers) shouldBe Left(
-        "singleClaim.declarationWithoutMovementReferenceNumber"
-      )
-    }
-
-    "reject answers holding corrected amounts for an unknown MRN" in {
-      val answers = RejectedGoodsSingleClaim.Answers(
-        userEoriNumber = exampleEori,
-        movementReferenceNumbers = Some(Seq(exampleMrn)),
-        correctedAmounts = Some(
-          OrderedMap(
-            anotherExampleMrn -> OrderedMap[TaxCode, Option[BigDecimal]](TaxCode.A00 -> Some(BigDecimal("1.00")))
-          )
-        )
-      )
-
-      RejectedGoodsSingleClaim.tryBuildFrom(answers) shouldBe Left(
-        "singleClaim.correctedAmountsForUnknownMovementReferenceNumber"
-      )
     }
   }
 }

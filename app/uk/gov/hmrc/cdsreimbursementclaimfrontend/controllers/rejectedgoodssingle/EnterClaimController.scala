@@ -26,7 +26,6 @@ import uk.gov.hmrc.cdsreimbursementclaimfrontend.controllers.Forms
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.controllers.ClaimControllerComponents
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.claims.RejectedGoodsSingleClaim.Checks.*
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.TaxCode
-import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.views.html.common.enter_single_claim
 
 import javax.inject.Inject
@@ -50,7 +49,7 @@ class EnterClaimController @Inject() (
 
   final val showFirst: Action[AnyContent] =
     simpleActionReadClaim(claim =>
-      claim.getLeadCorrectedAmounts match {
+      claim.answers.correctedAmounts match {
         case None                   => Redirect(routes.SelectDutiesController.show)
         case Some(correctedAmounts) =>
           val taxCodes: Seq[TaxCode] = claim.getSelectedDuties.getOrElse(Seq.empty)
@@ -83,7 +82,7 @@ class EnterClaimController @Inject() (
 
             case Some(ndrcDetails) =>
               val actualAmount: Option[BigDecimal] =
-                claim.getLeadCorrectedAmounts.flatMap(_.get(taxCode).flatten)
+                claim.answers.correctedAmounts.flatMap(_.get(taxCode).flatten)
               val amountPaid                       =
                 BigDecimal(ndrcDetails.amount)
               val form                             =
@@ -183,9 +182,7 @@ class EnterClaimController @Inject() (
 
         case n if n < selectedTaxCodes.size - 1 =>
           val nextTaxCode = selectedTaxCodes(n + 1)
-          claim.getLeadCorrectedAmounts
-            .getOrElse(OrderedMap.empty[TaxCode, Option[BigDecimal]])
-            .get(nextTaxCode) match
+          claim.answers.correctedAmounts.getOrElse(Map.empty).get(nextTaxCode) match
             case None                                         => Redirect(routes.CheckClaimDetailsController.show)
             case Some(correctAmount) if correctAmount.isEmpty =>
               Redirect(routes.EnterClaimController.show(nextTaxCode))
