@@ -20,14 +20,13 @@ import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.declaration.ImportDeclar
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ids.MRN
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.ReimbursementMethod
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.TaxCode
-import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 
 /** Common answers of the single claim variant. */
 trait SingleVariantAnswers extends CommonAnswers {
 
-  def movementReferenceNumbers: Option[Seq[MRN]]
-  def importDeclarations: Option[Seq[ImportDeclaration]]
+  def movementReferenceNumber: Option[MRN]
+  def importDeclaration: Option[ImportDeclaration]
   def reimbursementMethod: Option[ReimbursementMethod]
-  def correctedAmounts: Option[OrderedMap[MRN, OrderedMap[TaxCode, Option[BigDecimal]]]]
+  def correctedAmounts: Option[Map[TaxCode, Option[BigDecimal]]]
 
 }

@@ -109,23 +109,27 @@ class BankAccountReputationConnectorSpec
     }
 
     "return an error when business response is 200 but payload is empty" in {
-      givenServiceReturns(businessUrl, Json.toJson(businessRequest))(HttpResponse(200, "")).once()
-
-      val message = await(connector.getBusinessReputation(businessRequest).value).left.toOption
-        .collect { case ConnectorFailure(m, _) => m }
-        .getOrElse(fail("expected a ConnectorFailure"))
-
-      message should startWith("could not read http response as JSON: No content to map due to end-of-input")
+      givenServiceReturns(businessUrl, Json.toJson(businessRequest))(
+        HttpResponse(200, "")
+      ).once()
+      await(connector.getBusinessReputation(businessRequest).value) should ===(
+        Left(
+          ConnectorFailure(
+            "could not read http response as JSON: No content to map due to end-of-input\n at [Source: (String)\"\"; line: 1, column: 0]"
+          )
+        )
+      )
     }
 
     "return an error when personal response is 200 but payload is empty" in {
       givenServiceReturns(personalUrl, Json.toJson(personalRequest))(HttpResponse(200, "")).once()
-
-      val message = await(connector.getPersonalReputation(personalRequest).value).left.toOption
-        .collect { case ConnectorFailure(m, _) => m }
-        .getOrElse(fail("expected a ConnectorFailure"))
-
-      message should startWith("could not read http response as JSON: No content to map due to end-of-input")
+      await(connector.getPersonalReputation(personalRequest).value) should ===(
+        Left(
+          ConnectorFailure(
+            "could not read http response as JSON: No content to map due to end-of-input\n at [Source: (String)\"\"; line: 1, column: 0]"
+          )
+        )
+      )
     }
 
     "return an error when business response is 200 but payload is invalid" in {

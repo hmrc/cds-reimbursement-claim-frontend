@@ -79,7 +79,7 @@ class CheckYourAnswersController @Inject() (
                 checkYourAnswersPage(
                   output,
                   claim.isAllSelectedDutiesAreCMAEligible,
-                  claim.getLeadImportDeclaration,
+                  claim.answers.importDeclaration,
                   postAction
                 )
               )

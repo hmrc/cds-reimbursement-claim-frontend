@@ -156,13 +156,11 @@ class SelectDutiesControllerSpec
           .tryBuildFrom(
             OverpaymentsSingleClaim.Answers(
               userEoriNumber = exampleEori,
-              movementReferenceNumbers = Some(Seq(exampleMrn)),
-              importDeclarations = Some(
-                Seq(
-                  displayResponseDeclarationWithoutDuties
-                    .withDeclarationId(exampleMrn.value)
-                    .withDeclarantEori(exampleEori)
-                )
+              movementReferenceNumber = Some(exampleMrn),
+              importDeclaration = Some(
+                displayResponseDeclarationWithoutDuties
+                  .withDeclarationId(exampleMrn.value)
+                  .withDeclarantEori(exampleEori)
               )
             )
           )
@@ -245,13 +243,11 @@ class SelectDutiesControllerSpec
           .tryBuildFrom(
             OverpaymentsSingleClaim.Answers(
               userEoriNumber = exampleEori,
-              movementReferenceNumbers = Some(Seq(exampleMrn)),
-              importDeclarations = Some(
-                Seq(
-                  displayResponseDeclarationWithoutDuties
-                    .withDeclarationId(exampleMrn.value)
-                    .withDeclarantEori(exampleEori)
-                )
+              movementReferenceNumber = Some(exampleMrn),
+              importDeclaration = Some(
+                displayResponseDeclarationWithoutDuties
+                  .withDeclarationId(exampleMrn.value)
+                  .withDeclarantEori(exampleEori)
               )
             )
           )
