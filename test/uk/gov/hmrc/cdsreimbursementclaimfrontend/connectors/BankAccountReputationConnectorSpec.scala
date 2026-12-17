@@ -115,7 +115,7 @@ class BankAccountReputationConnectorSpec
       await(connector.getBusinessReputation(businessRequest).value) should ===(
         Left(
           ConnectorFailure(
-            "could not read http response as JSON: No content to map due to end-of-input\n at [Source: (String)\"\"; line: 1, column: 0]"
+            "could not read http response as JSON: No content to map due to end-of-input\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1]"
           )
         )
       )
@@ -126,7 +126,7 @@ class BankAccountReputationConnectorSpec
       await(connector.getPersonalReputation(personalRequest).value) should ===(
         Left(
           ConnectorFailure(
-            "could not read http response as JSON: No content to map due to end-of-input\n at [Source: (String)\"\"; line: 1, column: 0]"
+            "could not read http response as JSON: No content to map due to end-of-input\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1]"
           )
         )
       )
