@@ -41,6 +41,7 @@ import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.TaxCode
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.TaxCodes
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.declaration.DisplayResponseDetail
 import uk.gov.hmrc.cdsreimbursementclaimfrontend.models.declaration.NdrcDetails
+import uk.gov.hmrc.cdsreimbursementclaimfrontend.utils.OrderedMap
 
 import scala.concurrent.Future
 
@@ -214,7 +215,7 @@ class EnterClaimControllerSpec
             }
 
             val actualAmountOpt: Option[BigDecimal] =
-              claim.answers.correctedAmounts.flatMap(_.get(taxCode).flatten)
+              claim.getLeadCorrectedAmounts.flatMap(_.get(taxCode).flatten)
 
             checkPageIsDisplayed(
               performAction(taxCode),
@@ -294,14 +295,19 @@ class EnterClaimControllerSpec
         val claim = claimGen.sample.getOrElse(fail("Failed to create claim"))
 
         val displayResponseDetail: DisplayResponseDetail =
-          claim.answers.importDeclaration.get.displayResponseDetail.copy(ndrcDetails = Some(ndrcDetails))
+          claim.getLeadImportDeclaration.get.displayResponseDetail.copy(ndrcDetails = Some(ndrcDetails))
         val importDeclaration                            =
-          claim.answers.importDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
+          claim.getLeadImportDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
 
         val updatedClaim = RejectedGoodsSingleClaim
           .unsafeModifyAnswers(
             claim,
-            _.copy(importDeclaration = Some(importDeclaration), correctedAmounts = Some(correctedAmounts))
+            _.copy(
+              importDeclarations = Some(Seq(importDeclaration)),
+              correctedAmounts = Some(
+                OrderedMap(claim.getLeadMovementReferenceNumber.get -> OrderedMap.from(correctedAmounts))
+              )
+            )
           )
 
         inSequence {
@@ -402,14 +408,19 @@ class EnterClaimControllerSpec
         val claim = claimGen.sample.getOrElse(fail("Failed to create claim"))
 
         val displayResponseDetail: DisplayResponseDetail =
-          claim.answers.importDeclaration.get.displayResponseDetail.copy(ndrcDetails = Some(ndrcDetails))
+          claim.getLeadImportDeclaration.get.displayResponseDetail.copy(ndrcDetails = Some(ndrcDetails))
         val importDeclaration                            =
-          claim.answers.importDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
+          claim.getLeadImportDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
 
         val updatedClaim = RejectedGoodsSingleClaim
           .tryBuildFrom(
             claim.answers
-              .copy(importDeclaration = Some(importDeclaration), correctedAmounts = Some(correctedAmounts))
+              .copy(
+                importDeclarations = Some(Seq(importDeclaration)),
+                correctedAmounts = Some(
+                  OrderedMap(claim.getLeadMovementReferenceNumber.get -> OrderedMap.from(correctedAmounts))
+                )
+              )
           )
           .getOrFail
 
@@ -443,14 +454,19 @@ class EnterClaimControllerSpec
         val claim = claimGen.sample.getOrElse(fail("Failed to create claim"))
 
         val displayResponseDetail: DisplayResponseDetail =
-          claim.answers.importDeclaration.get.displayResponseDetail.copy(ndrcDetails = Some(ndrcDetails))
+          claim.getLeadImportDeclaration.get.displayResponseDetail.copy(ndrcDetails = Some(ndrcDetails))
         val importDeclaration                            =
-          claim.answers.importDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
+          claim.getLeadImportDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
 
         val updatedClaim = RejectedGoodsSingleClaim
           .tryBuildFrom(
             claim.answers
-              .copy(importDeclaration = Some(importDeclaration), correctedAmounts = Some(correctedAmounts))
+              .copy(
+                importDeclarations = Some(Seq(importDeclaration)),
+                correctedAmounts = Some(
+                  OrderedMap(claim.getLeadMovementReferenceNumber.get -> OrderedMap.from(correctedAmounts))
+                )
+              )
           )
           .getOrFail
           .withDutiesChangeMode(true)
@@ -487,14 +503,19 @@ class EnterClaimControllerSpec
         val claim = claimGen.sample.getOrElse(fail("Failed to create claim"))
 
         val displayResponseDetail: DisplayResponseDetail =
-          claim.answers.importDeclaration.get.displayResponseDetail.copy(ndrcDetails = Some(ndrcDetails))
+          claim.getLeadImportDeclaration.get.displayResponseDetail.copy(ndrcDetails = Some(ndrcDetails))
         val importDeclaration                            =
-          claim.answers.importDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
+          claim.getLeadImportDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
 
         val updatedClaim = RejectedGoodsSingleClaim
           .tryBuildFrom(
             claim.answers
-              .copy(importDeclaration = Some(importDeclaration), correctedAmounts = Some(correctedAmounts))
+              .copy(
+                importDeclarations = Some(Seq(importDeclaration)),
+                correctedAmounts = Some(
+                  OrderedMap(claim.getLeadMovementReferenceNumber.get -> OrderedMap.from(correctedAmounts))
+                )
+              )
           )
           .getOrFail
 
@@ -620,13 +641,18 @@ class EnterClaimControllerSpec
         val claim = completeClaimGen.sample.get.submitCheckYourAnswersChangeMode(false)
 
         val displayResponseDetail: DisplayResponseDetail =
-          claim.answers.importDeclaration.get.displayResponseDetail
+          claim.getLeadImportDeclaration.get.displayResponseDetail
         val importDeclaration                            =
-          claim.answers.importDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
+          claim.getLeadImportDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
 
         val updatedClaim = RejectedGoodsSingleClaim.unsafeModifyAnswers(
           claim,
-          _.copy(importDeclaration = Some(importDeclaration), correctedAmounts = Some(correctedAmounts))
+          _.copy(
+            importDeclarations = Some(Seq(importDeclaration)),
+            correctedAmounts = Some(
+              OrderedMap(claim.getLeadMovementReferenceNumber.get -> OrderedMap.from(correctedAmounts))
+            )
+          )
         )
 
         inSequence {
@@ -647,13 +673,18 @@ class EnterClaimControllerSpec
         val claim = completeClaimGen.sample.get.submitCheckYourAnswersChangeMode(false)
 
         val displayResponseDetail: DisplayResponseDetail =
-          claim.answers.importDeclaration.get.displayResponseDetail.copy(ndrcDetails = Some(List(ndrcDetails)))
+          claim.getLeadImportDeclaration.get.displayResponseDetail.copy(ndrcDetails = Some(List(ndrcDetails)))
         val importDeclaration                            =
-          claim.answers.importDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
+          claim.getLeadImportDeclaration.get.copy(displayResponseDetail = displayResponseDetail)
 
         val updatedClaim = RejectedGoodsSingleClaim.unsafeModifyAnswers(
           claim,
-          _.copy(importDeclaration = Some(importDeclaration), correctedAmounts = Some(correctedAmounts))
+          _.copy(
+            importDeclarations = Some(Seq(importDeclaration)),
+            correctedAmounts = Some(
+              OrderedMap(claim.getLeadMovementReferenceNumber.get -> OrderedMap.from(correctedAmounts))
+            )
+          )
         )
 
         inSequence {

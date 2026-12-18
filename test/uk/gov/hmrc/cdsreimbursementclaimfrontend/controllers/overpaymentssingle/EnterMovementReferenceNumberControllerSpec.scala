@@ -118,7 +118,7 @@ class EnterMovementReferenceNumberControllerSpec
         val claim          = completeClaimWithMatchingUserEoriAndCMAEligibleGen.sample.getOrElse(
           fail("Unable to generate complete claim")
         )
-        val mrn            = claim.answers.movementReferenceNumber.getOrElse(fail("No mrn found in claim"))
+        val mrn            = claim.getLeadMovementReferenceNumber.getOrElse(fail("No mrn found in claim"))
         val sessionToAmend = SessionData(claim)
 
         inSequence {
